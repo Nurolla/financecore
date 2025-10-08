@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # Test with working services only
+  postgresql:
+    image: postgres:15-alpine
+    container_name: financecore_postgres
+    environment:
+      POSTGRES_DB: financecore
+      POSTGRES_USER: financecore
+      POSTGRES_PASSWORD: financecore123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgresql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - financecore-network
+
+  mongodb:
+    image: mongo:7.0
+    container_name: financecore_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: financecore
+      MONGO_INITDB_ROOT_PASSWORD: financecore123
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./infrastructure/mongodb/init.js:/docker-entrypoint-initdb.d/init.js
+    networks:
+      - financecore-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: financecore_redis
+    command: redis-server --requirepass financecore123
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - financecore-network
+
+  # Simple web server for testing
+  test-api:
+    image: nginx:alpine
+    container_name: test_api
+    ports:
+      - "8080:80"
+    volumes:
+      - type: bind
+        source: ./test-html
+        target: /usr/share/nginx/html
+    networks:
+      - financecore-network
+
+  # Monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: financecore_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - financecore-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: financecore_grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - financecore-network
+
+networks:
+  financecore-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  redis_data:
+  grafana_data:
